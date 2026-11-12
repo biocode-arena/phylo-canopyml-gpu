@@ -503,7 +503,7 @@
     {
       "id": "score",
       "title": "Score local regrafts",
-      "detail": "Score midpoint regrafts; refine three insertion lengths for up to 6 candidates per subtree on one-block GPUs.",
+      "detail": "Score midpoints; fit three insertion lengths for up to 6 regrafts per subtree if GPU uses one pattern block.",
       "methods": [
         "likelihood_evaluation/approximate_evaluation/local_move_scoring"
       ],
@@ -580,7 +580,7 @@
     {
       "id": "search",
       "title": "Accept improving regrafts",
-      "detail": "Accept SPR batches; grow radius 8–64 (CPU: 3; blocks: ≤5); refit and repeat search after a large model gain.",
+      "detail": "Accept SPR batches; grow radius 8–64 (CPU: 3; split patterns: ≤5); refit and repeat after a large model gain.",
       "methods": [
         "topology_search/local_rearrangement/spr_hill_climbing"
       ],

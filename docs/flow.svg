@@ -90,15 +90,15 @@
 <rect x="16" y="1043" width="448" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
 <text x="28" y="1062.96" font-size="11" fill="#56657a" font-weight="600">Likelihood evaluation · If ≥4 taxa</text>
 <text x="28" y="1085.04" font-size="14" fill="#202c3a" font-weight="600">Score local regrafts</text>
-<text x="28" y="1105.32" font-size="12" fill="#56657a">Score midpoint regrafts; refine three insertion lengths for up to 6</text>
-<text x="28" y="1120.32" font-size="12" fill="#56657a">candidates per subtree on one-block GPUs.</text>
+<text x="28" y="1105.32" font-size="12" fill="#56657a">Score midpoints; fit three insertion lengths for up to 6 regrafts per</text>
+<text x="28" y="1120.32" font-size="12" fill="#56657a">subtree if GPU uses one pattern block.</text>
 </g>
 <g data-stage="search">
 <rect x="16" y="1156" width="448" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>
 <text x="28" y="1175.96" font-size="11" fill="#56657a" font-weight="600">Topology search · If ≥4 taxa</text>
 <text x="28" y="1198.04" font-size="14" fill="#202c3a" font-weight="600">Accept improving regrafts</text>
-<text x="28" y="1218.32" font-size="12" fill="#56657a">Accept SPR batches; grow radius 8–64 (CPU: 3; blocks: ≤5); refit and</text>
-<text x="28" y="1233.32" font-size="12" fill="#56657a">repeat search after a large model gain.</text>
+<text x="28" y="1218.32" font-size="12" fill="#56657a">Accept SPR batches; grow radius 8–64 (CPU: 3; split patterns: ≤5);</text>
+<text x="28" y="1233.32" font-size="12" fill="#56657a">refit and repeat after a large model gain.</text>
 </g>
 <g data-stage="perturb">
 <rect x="16" y="1277" width="448" height="89" fill="#ffffff" stroke="#c3ccd2" rx="6" stroke-dasharray="4 3"/>

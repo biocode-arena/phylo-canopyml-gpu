@@ -22,45 +22,12 @@ Rank 1 of 24 in the phylo Software Ranking, feed of 2026-11-11.
 
 *Figure 1. How CanopyML-GPU works. Steps of the default run in the benchmark, summarised by an LLM from the benchmarked source, each anchored to code lines. Tags name the ontology slot. ◆ step uses a method outside the reference library (figure 2).*
 
-CanopyML-GPU reads FASTA, uses the first word of each header as the taxon name and pads shorter sequences with trailing gaps.
-It classifies an alignment as DNA when more than 90% of its alphabetic characters are A, C, G, T, U or N, or when it contains no letters; otherwise it treats it as protein.
-Ambiguity codes represent sets of possible states, and identical alignment columns become weighted patterns.
-The CPU computes pairwise mismatch fractions from unambiguous positions, applies a Jukes-Cantor-type correction for four DNA or twenty protein states, caps distances at 4 and builds a neighbor-joining starting tree.
-DNA likelihoods use a general time-reversible model with empirical base frequencies.
-Protein likelihoods use published LG exchangeabilities with empirical amino-acid frequencies.
-Both use four discrete gamma rate categories.
-The CPU estimates model parameters, diagonalizes the substitution-rate matrix and maintains the tree structure.
-In GPU mode, CUDA kernels compute transition matrices, partial likelihoods, branch derivatives and candidate-tree likelihoods.
-Partial likelihoods use scaled single-precision values; sums over alignment patterns accumulate in double precision.
-The search alternates branch-length optimization with batched subtree-prune-and-regraft moves.
-It first scores candidate insertions with fixed branch lengths, refines selected candidates and applies improving moves that do not conflict in the tree.
-The default GPU search starts at radius 8 and can expand to 64, subject to available workspace; it retains up to six candidates per subtree for refinement.
-Likelihood cutoffs further restrict the search.
-The program re-estimates model parameters during and after search.
-A final phase perturbs internal branches and searches locally, accepting improvements.
-By default, its time budget is half the elapsed time so far, bounded to 6 to 25 seconds.
-The program skips this phase above 4,000 taxa or when its estimated cost is too high.
-Timing can therefore change the output tree despite the fixed random seed.
-The search does not guarantee the maximum-likelihood tree.
-The program initially budgets 88% of free GPU memory and retries at 72%, 55%, 38% and 22% if allocation fails.
-Free memory sets the temporary workspace size.
-A smaller workspace can reduce the search radius or cause candidate moves to be skipped.
-When memory is too limited, the program processes alignment patterns in blocks and restricts the search radius to at most 5.
-If no usable GPU is found or all five GPU allocation attempts fail, it can use CPU kernels.
-The build also produces a separate CPU fallback executable.
-CPU mode restricts the search to radius 3 and one retained candidate per subtree.
-These memory-dependent limits can affect the output tree.
-The program uses internal time limits of 2,400 seconds for up to 2,500 taxa and 14,400 seconds for larger inputs, plus a limit of 3,000 search rounds.
-These time limits are soft: the program checks them between search rounds or perturbation steps, then still performs final model and branch-length fitting.
-The benchmark system enforces its own limits, listed in the review evidence below.
-The tree-building program writes its starting tree before GPU work and replaces the output after improvements.
-Its shell entry point reports success after a program error if a tree file ending in a semicolon remains.
-That file can contain the neighbor-joining starting tree or an intermediate tree.
-If no such file exists, the entry point retries with CPU kernels.
-The program does not reject duplicate taxon names or quote names for Newick output.
-If writing through a temporary file fails, it writes directly to the output file without checking write or close errors.
-These limits were found by reading the source.
-Users should check run logs for errors, parse the output as Newick and confirm that each input taxon name appears once.
+- Build CPU neighbor joining from corrected mismatch distances capped at 4
+- Use empirical frequencies and four gamma categories with general time-reversible DNA or published LG protein models
+- Search subtree-prune-and-regraft moves on the GPU at radius 8 to 64 as workspace allows, refining up to six per subtree
+- Fall back to CPU kernels when no usable GPU is found or all five GPU allocation attempts fail
+- Limit memory-constrained GPU searches to radius 5, or CPU searches to radius 3 with one candidate per subtree
+- Report success after errors if a semicolon-terminated tree remains, even if it is only the starting tree
 
 ## Design compared with established tools
 
