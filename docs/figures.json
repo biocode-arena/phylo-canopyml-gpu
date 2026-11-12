@@ -1,0 +1,27 @@
+{
+  "flow_has_accent_key": true,
+  "flow_stage_count": 13,
+  "flow_stage_titles": [
+    "Read the alignment",
+    "Encode alignment patterns",
+    "Set DNA rates",
+    "Set protein rates",
+    "Estimate pairwise distances",
+    "Build the starting tree",
+    "Discretize site rates",
+    "Compute tree likelihood",
+    "Fit lengths and model",
+    "Score local regrafts",
+    "Accept improving regrafts",
+    "Perturb and reoptimize",
+    "Refit and save the tree"
+  ],
+  "tool": "CanopyML-GPU",
+  "category": "phylo",
+  "ontology_task": "phylo",
+  "feed_date": "2026-11-11",
+  "ontology_row_count": 25,
+  "tool_method_count": 11,
+  "ontology_outside_count": 1,
+  "ontology_alt": "CanopyML-GPU ranks 1 of 24 in phylo (Combined 92.3, SOTA baseline 82.4). It uses 11 ontology methods; 1 are outside the reference library (1 published in field)."
+}

@@ -1,0 +1,865 @@
+{
+  "schema_version": "toolrepo-flow/1",
+  "tool": "CanopyML-GPU",
+  "category": "phylo",
+  "source": {
+    "files": [
+      "build.sh",
+      "run.sh",
+      "src/host.cpp",
+      "src/lg.h",
+      "src/main.cpp"
+    ]
+  },
+  "author": {
+    "model": "gpt-6-astra",
+    "date": "2026-11-11"
+  },
+  "inputs": [
+    {
+      "id": "alignment",
+      "label": "Alignment",
+      "format": "FASTA",
+      "read": true
+    }
+  ],
+  "outputs": [
+    {
+      "id": "tree",
+      "label": "Inferred tree",
+      "format": "Newick with branch lengths"
+    }
+  ],
+  "stages": [
+    {
+      "id": "read",
+      "title": "Read the alignment",
+      "detail": "Read FASTA; with fewer than 4 taxa, write a star tree with 0.1 branches and stop.",
+      "methods": [],
+      "condition": null,
+      "drops": null,
+      "reads": [
+        "alignment"
+      ],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1197,
+            1197
+          ],
+          "snippet": "FILE* f = fopen(argv[1], \"rb\");"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1218,
+            1219
+          ],
+          "snippet": "FILE* fo = fopen(argv[2], \"w\"); if (!fo) return 2;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1220,
+            1220
+          ],
+          "snippet": "fprintf(fo, \"%s%s:0.1\", i ? \",\" : \"\", names[i].c_str());"
+        },
+        {
+          "file": "run.sh",
+          "lines": [
+            13,
+            13
+          ],
+          "snippet": "\"$DIR/bin/treebuild\" \"$MSA\" \"$OUT\" \"$THREADS\""
+        }
+      ]
+    },
+    {
+      "id": "patterns",
+      "title": "Encode alignment patterns",
+      "detail": "Pad gaps; merge identical encoded columns; count unambiguous states with one pseudocount per state.",
+      "methods": [
+        "substitution_model/state_frequencies/state_frequency_estimation"
+      ],
+      "condition": "If ≥4 taxa",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1223,
+            1223
+          ],
+          "snippet": "for (auto& s : seqs) s.resize(L, '-');"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1230,
+            1230
+          ],
+          "snippet": "bool dna = letters == 0 || (double)nuc / letters > 0.9;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1039,
+            1039
+          ],
+          "snippet": "if (q > 0 && memcmp(&col[(size_t)idx[q] * n], &col[(size_t)idx[q - 1] * n], n) == 0) { w.back() += 1; continue; }"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1049,
+            1049
+          ],
+          "snippet": "double cnt[S]; for (int s = 0; s < S; s++) cnt[s] = 1.0;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1050,
+            1050
+          ],
+          "snippet": "if (c < S) cnt[c] += w[q];"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1052,
+            1052
+          ],
+          "snippet": "for (int s = 0; s < S; s++) freq[s] = cnt[s] / tot;"
+        }
+      ]
+    },
+    {
+      "id": "dna",
+      "title": "Set DNA rates",
+      "detail": "Start six GTR rates at 1; later fit five relative rates.",
+      "methods": [
+        "substitution_model/nucleotide_model/general_time_reversible"
+      ],
+      "condition": "If DNA",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1054,
+            1054
+          ],
+          "snippet": "exch.assign(S * S, 1.0);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1257,
+            1257
+          ],
+          "snippet": "if (dna) { Engine<4>* e = new Engine<4>();"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            430,
+            430
+          ],
+          "snippet": "Q[i * S + j] = exch[i * S + j] * freq[j];"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            598,
+            598
+          ],
+          "snippet": "static const int pi_[5] = {0, 0, 0, 1, 1}, pj_[5] = {1, 2, 3, 2, 3};"
+        }
+      ]
+    },
+    {
+      "id": "protein",
+      "title": "Set protein rates",
+      "detail": "Use fixed LG exchangeabilities and empirical frequencies.",
+      "methods": [
+        "substitution_model/amino_acid_model/empirical_amino_acid_matrix"
+      ],
+      "condition": "If protein",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1055,
+            1055
+          ],
+          "snippet": "exch[i * S + j] = exch[j * S + i] = LG_EXCH[k++];"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            430,
+            430
+          ],
+          "snippet": "Q[i * S + j] = exch[i * S + j] * freq[j];"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            597,
+            597
+          ],
+          "snippet": "if (S != 4) return curL;"
+        }
+      ]
+    },
+    {
+      "id": "distance",
+      "title": "Estimate pairwise distances",
+      "detail": "Log-correct mismatches over jointly unambiguous sites; cap distances and missing overlaps at 4.",
+      "methods": [
+        "distance_estimation/pairwise_distance/pairwise_sequence_distance"
+      ],
+      "condition": "If ≥4 taxa",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/host.cpp",
+          "lines": [
+            24,
+            24
+          ],
+          "snippet": "unsigned char v = (unsigned char)((a[k] < s) & (b[k] < s));"
+        },
+        {
+          "file": "src/host.cpp",
+          "lines": [
+            46,
+            46
+          ],
+          "snippet": "if (cnt <= 0) d = dmax;"
+        },
+        {
+          "file": "src/host.cpp",
+          "lines": [
+            52,
+            52
+          ],
+          "snippet": "double dd = alpha > 0 ? b * alpha * (pow(1.0 - p / b, -1.0 / alpha) - 1.0) : -b * log(1.0 - p / b);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            861,
+            861
+          ],
+          "snippet": "double distAlpha = 0.0,"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            968,
+            968
+          ],
+          "snippet": "getenv(\"TB_DCAP\") ? atof(getenv(\"TB_DCAP\")) : 4.0"
+        }
+      ]
+    },
+    {
+      "id": "join",
+      "title": "Build the starting tree",
+      "detail": "Apply neighbor joining to the full distance matrix; save a Newick checkpoint before likelihood work.",
+      "methods": [
+        "starting_tree/distance_based/neighbor_joining"
+      ],
+      "condition": "If ≥4 taxa",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            971,
+            971
+          ],
+          "snippet": "njTree(n, D.data(), ea, eb, el);"
+        },
+        {
+          "file": "src/host.cpp",
+          "lines": [
+            127,
+            127
+          ],
+          "snippet": "if (qv < qbest || (qv == qbest && i < bi)) { qbest = qv; bi = i; }"
+        },
+        {
+          "file": "src/host.cpp",
+          "lines": [
+            146,
+            146
+          ],
+          "snippet": "double duk = 0.5 * ((double)ri[k] + rj[k] - dij);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1058,
+            1058
+          ],
+          "snippet": "writeNewick(outPath);"
+        }
+      ]
+    },
+    {
+      "id": "gamma",
+      "title": "Discretize site rates",
+      "detail": "Use four equal-weight gamma interval means; start shape at 1 and fit it later by golden-section search.",
+      "methods": [
+        "rate_heterogeneity/parametric_rate_distribution/discrete_gamma"
+      ],
+      "condition": "If ≥4 taxa",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            350,
+            350
+          ],
+          "snippet": "double alpha = 1.0;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            439,
+            439
+          ],
+          "snippet": "gammaRates(alpha, rates);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            314,
+            314
+          ],
+          "snippet": "r[i] = (cur - prev) * 4; prev = cur;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            318,
+            318
+          ],
+          "snippet": "for (int i = 0; i < 4; i++) r[i] *= 4.0 / sum;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            592,
+            592
+          ],
+          "snippet": "double x = golden([&](double la) { alpha = exp(la); setModel(); return lnL(); }, lo, hi, 0.03, fb);"
+        }
+      ]
+    },
+    {
+      "id": "likelihood",
+      "title": "Compute tree likelihood",
+      "detail": "Use Felsenstein pruning and weighted pattern log likelihoods on GPU, with automatic CPU fallback.",
+      "methods": [
+        "likelihood_evaluation/exact_evaluation/felsenstein_pruning"
+      ],
+      "condition": "If ≥4 taxa",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1062,
+            1062
+          ],
+          "snippet": "double L0 = lnL();"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            528,
+            528
+          ],
+          "snippet": "forBlocks(false, [&] { runDeriv(ops, l0, a, b); });"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            166,
+            166
+          ],
+          "snippet": "for (int s = 0; s < S; s++) { x[s] *= y[s]; m = x[s] > m ? x[s] : m; }"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            258,
+            258
+          ],
+          "snippet": "o0 = wp * (log(L * 0.25) + Emax * 0.6931471805599453);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            87,
+            87
+          ],
+          "snippet": "kern<F><<<(unsigned)nb, bs>>>(f, n);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            93,
+            93
+          ],
+          "snippet": "for (long i = 0; i < n; i++) f(i);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            374,
+            377
+          ],
+          "snippet": "if (tryInitDevice(minR, 0.88)) return;"
+        }
+      ]
+    },
+    {
+      "id": "fit",
+      "title": "Fit lengths and model",
+      "detail": "Alternate damped Newton branch updates with model fits; initial smoothing uses up to 6, 4 and 3 passes.",
+      "methods": [
+        "parameter_optimisation/univariate_search/newton_raphson"
+      ],
+      "condition": "If ≥4 taxa",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            547,
+            547
+          ],
+          "snippet": "if (h < 0) tn = t - g / h; else tn = g > 0 ? t * 2 + 0.01 : t * 0.5;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            550,
+            550
+          ],
+          "snippet": "tn = t + damp * (tn - t);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1064,
+            1064
+          ],
+          "snippet": "double curL = smooth(6);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1066,
+            1066
+          ],
+          "snippet": "curL = optModel(curL);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1067,
+            1067
+          ],
+          "snippet": "curL = smooth(4);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1069,
+            1069
+          ],
+          "snippet": "curL = smooth(3);"
+        }
+      ]
+    },
+    {
+      "id": "score",
+      "title": "Score local regrafts",
+      "detail": "Score midpoint regrafts; refine three insertion lengths for up to 6 candidates per subtree on one-block GPUs.",
+      "methods": [
+        "likelihood_evaluation/approximate_evaluation/local_move_scoring"
+      ],
+      "condition": "If ≥4 taxa",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            738,
+            738
+          ],
+          "snippet": "eops.push_back({stemOp, v, f.t, N + f.x, far, N + f.x});"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            448,
+            448
+          ],
+          "snippet": "if (k >= 2) tl[N + v] = bl[v] * 0.5;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            796,
+            796
+          ],
+          "snippet": "for (int z = 0; z < kk; z++) if (-grp[z].first - base[ppi] > -lazyCut) sel.push_back(grp[z].second);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            812,
+            812
+          ],
+          "snippet": "for (int round = 0; round < thoroughRounds; round++) for (int coord = 0; coord < 3; coord++) {"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            828,
+            828
+          ],
+          "snippet": "for (long j = 0; j < nsel; j++) t[3 * j + coord] = newT(t[3 * j + coord], g[j], h[j], 1.0);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            680,
+            680
+          ],
+          "snippet": "if (multi) K = 0;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1078,
+            1078
+          ],
+          "snippet": "int K = getenv(\"TB_K\") ? atoi(getenv(\"TB_K\")) : 6;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1079,
+            1079
+          ],
+          "snippet": "if (!g_gpu) { R = 3; Rmax = 3; K = 1; }"
+        }
+      ]
+    },
+    {
+      "id": "search",
+      "title": "Accept improving regrafts",
+      "detail": "Accept SPR batches; grow radius 8–64 (CPU: 3; blocks: ≤5); refit and repeat search after a large model gain.",
+      "methods": [
+        "topology_search/local_rearrangement/spr_hill_climbing"
+      ],
+      "condition": "If ≥4 taxa",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1093,
+            1093
+          ],
+          "snippet": "sprScan(R, K, moves, 0.05, fullScan ? nullptr : &active);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1098,
+            1098
+          ],
+          "snippet": "int na = applyMoves(moves, curL, &touched);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            900,
+            900
+          ],
+          "snippet": "double L = smooth(3);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            901,
+            901
+          ],
+          "snippet": "if (L > curL + 1e-3) {"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1073,
+            1073
+          ],
+          "snippet": "int R = getenv(\"TB_R0\") ? atoi(getenv(\"TB_R0\")) : 8;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1074,
+            1074
+          ],
+          "snippet": "int Rmax = getenv(\"TB_RMAX\") ? atoi(getenv(\"TB_RMAX\")) : 64;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1077,
+            1077
+          ],
+          "snippet": "if (nblk > 1) { R = std::min(R, 5); Rmax = R; }"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1079,
+            1079
+          ],
+          "snippet": "if (!g_gpu) { R = 3; Rmax = 3; K = 1; }"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1082,
+            1082
+          ],
+          "snippet": "int maxRounds = getenv(\"TB_ROUNDS\") ? atoi(getenv(\"TB_ROUNDS\")) : 3000;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1111,
+            1111
+          ],
+          "snippet": "if (++sinceModel >= 6) { curL = optModel(curL); curL = smooth(2); sinceModel = 0; }"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1117,
+            1125
+          ],
+          "snippet": "curL = optModel(curL);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1120,
+            1120
+          ],
+          "snippet": "if (curL - b4 > std::max(1.0, 2e-6 * fabs(curL)) && maxRounds > 0 && now() - T0 < timeLimit)"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1121,
+            1122
+          ],
+          "snippet": "R = std::min(R, 8); Rmax = R;"
+        }
+      ]
+    },
+    {
+      "id": "perturb",
+      "title": "Perturb and reoptimize",
+      "detail": "For 4–4,000 taxa: random NNI swaps, then local SPR; keep gains >0.01 within a 6–25 s budget.",
+      "methods": [
+        "topology_search/stochastic_search/iterated_perturbation_search"
+      ],
+      "condition": "If size/time permit",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1131,
+            1131
+          ],
+          "snippet": "std::min(pertMaxTime, std::max(pertMinTime, pertFrac * tSearch))"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1132,
+            1132
+          ],
+          "snippet": "if (!getenv(\"TB_PTIME\") && n > 4000) pBudget = 0;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1140,
+            1140
+          ],
+          "snippet": "5.0 * (2.0 * lastFullScan + 0.2 * tSmooth6) > pBudget"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1144,
+            1144
+          ],
+          "snippet": "if (el + lastIter > pBudget || now() - T0 > timeLimit) break;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1156,
+            1156
+          ],
+          "snippet": "replaceChild(v, c, sb); replaceChild(pp, sb, c); par[sb] = v; par[c] = pp;"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1166,
+            1166
+          ],
+          "snippet": "sprScan(Rp, K, moves, 0.05, &active);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1175,
+            1175
+          ],
+          "snippet": "if (L > curL + 0.01) {"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1176,
+            1176
+          ],
+          "snippet": "else { par = spar; c0 = sc0; c1 = sc1; bl = sbl; top = stop_; rebuildOrder(); fails++; }"
+        }
+      ]
+    },
+    {
+      "id": "finish",
+      "title": "Refit and save the tree",
+      "detail": "Refit model parameters; smooth branches for up to 12 passes at tolerance 0.005; write Newick.",
+      "methods": [],
+      "condition": "If ≥4 taxa",
+      "drops": null,
+      "reads": [],
+      "evidence": [
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1181,
+            1181
+          ],
+          "snippet": "curL = optModel(curL);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1182,
+            1182
+          ],
+          "snippet": "curL = smooth(12, 0.005);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            1184,
+            1184
+          ],
+          "snippet": "writeNewick(outPath);"
+        },
+        {
+          "file": "src/main.cpp",
+          "lines": [
+            960,
+            960
+          ],
+          "snippet": "if (ok && rename(tmp.c_str(), path) == 0) return;"
+        }
+      ]
+    }
+  ],
+  "rows": [
+    [
+      "read"
+    ],
+    [
+      "patterns"
+    ],
+    [
+      "dna",
+      "protein"
+    ],
+    [
+      "distance"
+    ],
+    [
+      "join"
+    ],
+    [
+      "gamma"
+    ],
+    [
+      "likelihood"
+    ],
+    [
+      "fit"
+    ],
+    [
+      "score"
+    ],
+    [
+      "search"
+    ],
+    [
+      "perturb"
+    ],
+    [
+      "finish"
+    ]
+  ],
+  "loops": [
+    {
+      "first_row": 8,
+      "last_row": 9,
+      "label": "Up to 3,000 rounds; stop if converged"
+    }
+  ],
+  "bypass": []
+}
